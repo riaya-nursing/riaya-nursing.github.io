@@ -30,6 +30,20 @@ li a:hover{border-color:var(--teal)}
 .soon{color:var(--mut);background:#fff;border:1px dashed var(--line);border-radius:12px;padding:12px 16px}
 .disc{font-size:.85rem;color:var(--mut);border-top:1px solid var(--line);padding-top:16px}
 footer{text-align:center;color:var(--mut);font-size:.8rem;padding:20px}
+
+.acct{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 24px}
+.acct form{display:grid;gap:8px}
+.acct input{font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;direction:ltr;text-align:left}
+.acct input[name=name]{direction:rtl;text-align:right}
+.btn{font:inherit;font-weight:600;border:0;border-radius:8px;padding:9px 14px;cursor:pointer;background:var(--teal);color:#fff}
+.btn.alt{background:#fff;color:var(--navy);border:1px solid var(--line)}
+.btn.on{background:var(--gold);color:var(--navy);border-color:var(--gold)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.msg{font-size:.9rem;margin-top:8px;color:var(--mut)}.msg.err{color:#B3261E}
+li.item{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 16px}
+li.item a{border:0;padding:0;background:none;display:inline}
+li.item .row{margin-top:6px}li.item .btn{padding:5px 10px;font-size:.85rem}
+.hide{display:none}
 @media (prefers-reduced-motion:reduce){header img{animation:none}}
 </style>
 </head>
@@ -42,27 +56,100 @@ footer{text-align:center;color:var(--mut);font-size:.8rem;padding:20px}
 </header>
 <main>
 <a class="cta" href="https://riayanursing.blogspot.com/">افتح المنصة</a>
+<h2>حسابي</h2>
+<section class="acct" id="acct">
+<div id="out">
+<form id="f" autocomplete="on">
+<input name="name" type="text" maxlength="80" placeholder="الاسم (للتسجيل الجديد فقط، اختياري)" autocomplete="name">
+<input name="email" type="email" required placeholder="البريد الإلكتروني" autocomplete="email">
+<input name="pw" type="password" required minlength="8" placeholder="كلمة المرور (8 أحرف على الأقل)" autocomplete="current-password">
+<div class="row"><button class="btn" type="submit" id="bin">تسجيل الدخول</button><button class="btn alt" type="button" id="bup">إنشاء حساب</button></div>
+</form>
+<div class="msg">الحساب اختياري، ويحفظ تقدمك وقائمتك المفضلة فقط. بعد إنشاء الحساب هتوصلك رسالة تأكيد على بريدك.</div>
+</div>
+<div id="in" class="hide"><div id="who"></div><div class="row"><button class="btn alt" id="bout" type="button">تسجيل الخروج</button></div></div>
+<div class="msg" id="m" role="status"></div>
+</section>
+<div id="mine" class="hide">
+<h2>المحفوظات</h2><ul id="bm"></ul>
+<h2>نتائج الاختبارات</h2><ul><li class="soon">قيد الإعداد، مفيش اختبارات منشورة لسه.</li></ul>
+</div>
 <h2>الصفحات</h2>
 <ul id="pages"><li class="soon">جاري التحميل…</li></ul>
 <h2>آخر المحتوى</h2>
 <ul id="posts"><li class="soon">جاري التحميل…</li></ul>
-<p class="disc">المحتوى تعليمي ومرجعي للتمريض فقط، ولا يغني عن التقييم الطبي أو بروتوكولات المؤسسة أو توجيهات الفريق المعالج.</p>
+<p class="disc">الخصوصية: بنحفظ فقط بريدك واسمك (لو كتبته) وتقدمك وقائمتك المفضلة، ومحدش غيرك يقدر يشوفها. مفيش بيانات مرضى ولا بيانات حساسة. المحتوى تعليمي ومرجعي للتمريض فقط، ولا يغني عن التقييم الطبي أو بروتوكولات المؤسسة أو توجيهات الفريق المعالج.</p>
 </main>
 <footer>© رعاية NURSING ACADEMY</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const B='https://riayanursing.blogspot.com';
-function fill(id,entries){
-  const ul=document.getElementById(id);ul.textContent='';
-  if(!entries.length){const li=document.createElement('li');li.className='soon';li.textContent='قيد الإعداد';ul.appendChild(li);return}
-  entries.forEach(e=>{const l=(e.link||[]).find(x=>x.rel==='alternate');if(!l)return;
-    const li=document.createElement('li'),a=document.createElement('a');a.href=l.href;a.textContent=e.title.$t;li.appendChild(a);ul.appendChild(li)});
+const SB_URL='https://kodjxmjkdxymsiaqrqnf.supabase.co',SB_KEY='sb_publishable_-Vk-lkO_lyqkKei-9odhEg_eyMb4M-Z';
+const $=id=>document.getElementById(id);
+let sb=null,user=null,prog={},marks={},lists={pages:[],posts:[]};
+try{sb=window.supabase.createClient(SB_URL,SB_KEY)}catch(e){}
+function msg(t,err){const m=$('m');m.textContent=t||'';m.className='msg'+(err?' err':'')}
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function soon(t){const li=el('li','soon',t);return li}
+function render(id){
+  const ul=$(id);ul.textContent='';const es=lists[id];
+  if(es===null){ul.appendChild(soon('تعذر التحميل الآن، افتح المنصة مباشرة.'));return}
+  if(!es.length){ul.appendChild(soon('قيد الإعداد'));return}
+  es.forEach(e=>{
+    const li=el('li','item'),a=el('a');a.href=e.url;a.textContent=e.title;li.appendChild(a);
+    if(user){
+      const r=el('div','row'),st=prog[e.url];
+      const b1=el('button','btn alt'+(st==='started'?' on':''),'بدأت');
+      const b2=el('button','btn alt'+(st==='completed'?' on':''),'خلصت');
+      const b3=el('button','btn alt'+(marks[e.url]?' on':''),marks[e.url]?'محفوظ':'احفظ');
+      b1.onclick=()=>setProg(e,'started');b2.onclick=()=>setProg(e,'completed');b3.onclick=()=>toggleMark(e);
+      r.append(b1,b2,b3);li.appendChild(r);
+    }
+    ul.appendChild(li);
+  });
 }
-function fail(id){const ul=document.getElementById(id);ul.textContent='';const li=document.createElement('li');li.className='soon';li.textContent='تعذر التحميل الآن، افتح المنصة مباشرة.';ul.appendChild(li)}
+function renderAll(){render('pages');render('posts');renderMine()}
+function renderMine(){
+  $('mine').classList.toggle('hide',!user);const ul=$('bm');ul.textContent='';
+  const ks=Object.keys(marks);if(!ks.length){ul.appendChild(soon('لسه ما حفظتش حاجة.'));return}
+  ks.forEach(u=>{const li=el('li','item'),a=el('a');a.href=u;a.textContent=marks[u];li.appendChild(a);ul.appendChild(li)});
+}
+async function setProg(e,status){
+  const {error}=await sb.from('progress').upsert({item_key:e.url,status,updated_at:new Date().toISOString()});
+  if(error){msg('تعذر حفظ التقدم: '+error.message,1);return}
+  prog[e.url]=status;msg('تم حفظ تقدمك.');renderAll();
+}
+async function toggleMark(e){
+  if(marks[e.url]){const {error}=await sb.from('bookmarks').delete().eq('url',e.url);if(error){msg('تعذر الحذف: '+error.message,1);return}delete marks[e.url];msg('اتشالت من المحفوظات.')}
+  else{const {error}=await sb.from('bookmarks').insert({url:e.url,title:e.title});if(error){msg('تعذر الحفظ: '+error.message,1);return}marks[e.url]=e.title;msg('تم الحفظ.')}
+  renderAll();
+}
+async function loadMine(){
+  const [p,b]=await Promise.all([sb.from('progress').select('item_key,status'),sb.from('bookmarks').select('url,title').order('created_at',{ascending:false})]);
+  prog={};marks={};(p.data||[]).forEach(r=>prog[r.item_key]=r.status);(b.data||[]).forEach(r=>marks[r.url]=r.title);
+}
+async function onUser(u){
+  user=u;$('out').classList.toggle('hide',!!u);$('in').classList.toggle('hide',!u);
+  if(u){$('who').textContent='مسجل الدخول: '+u.email;await loadMine()}else{prog={};marks={}}
+  renderAll();
+}
+function creds(){const f=$('f');return{email:f.email.value.trim(),password:f.pw.value,name:f.name.value.trim()}}
+if(sb){
+  $('f').onsubmit=async ev=>{ev.preventDefault();const c=creds();msg('جاري الدخول…');
+    const {error}=await sb.auth.signInWithPassword({email:c.email,password:c.password});
+    msg(error?'تعذر الدخول: البريد أو كلمة المرور غير صحيحة، أو الحساب لسه متأكدش.':'',!!error)};
+  $('bup').onclick=async()=>{const f=$('f');if(!f.reportValidity())return;const c=creds();msg('جاري إنشاء الحساب…');
+    const {error}=await sb.auth.signUp({email:c.email,password:c.password,options:{data:{display_name:c.name},emailRedirectTo:'https://riaya-nursing.github.io/'}});
+    msg(error?'تعذر إنشاء الحساب: '+error.message:'تم. افتح رسالة التأكيد على بريدك وبعدين سجل دخولك.',!!error)};
+  $('bout').onclick=async()=>{await sb.auth.signOut()};
+  sb.auth.onAuthStateChange((ev,s)=>{setTimeout(()=>onUser(s&&s.user||null),0)});
+}else{$('acct').appendChild(soon('الحسابات قيد الإعداد.'));$('f').classList.add('hide')}
+function entries(j){return((j.feed&&j.feed.entry)||[]).map(e=>{const l=(e.link||[]).find(x=>x.rel==='alternate');return l?{url:l.href,title:e.title.$t}:null}).filter(Boolean)}
 function load(path,id){
   const cb='cb_'+id,s=document.createElement('script');
-  window[cb]=j=>fill(id,(j.feed&&j.feed.entry)||[]);
+  window[cb]=j=>{lists[id]=entries(j);render(id)};
   s.src=B+path+'?alt=json-in-script&max-results=20&callback='+cb;
-  s.onerror=()=>fail(id);document.body.appendChild(s);
+  s.onerror=()=>{lists[id]=null;render(id)};document.body.appendChild(s);
 }
 load('/feeds/pages/default','pages');load('/feeds/posts/default','posts');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
