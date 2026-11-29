@@ -44,6 +44,7 @@ li.item{background:#fff;border:1px solid var(--line);border-radius:12px;padding:
 li.item a{border:0;padding:0;background:none;display:inline}
 li.item .row{margin-top:6px}li.item .btn{padding:5px 10px;font-size:.85rem}
 .hide{display:none}
+.okbox{background:#E8F6F3;border:1px solid var(--teal);border-radius:10px;padding:10px 12px;margin-top:10px;color:var(--navy)}.hint{font-size:.85rem;color:var(--mut);margin-top:4px}.btn:disabled{opacity:.55;cursor:not-allowed}
 @media (prefers-reduced-motion:reduce){header img{animation:none}}
 </style>
 </head>
@@ -68,7 +69,8 @@ li.item .row{margin-top:6px}li.item .btn{padding:5px 10px;font-size:.85rem}
 <div class="msg">الحساب اختياري، ويحفظ تقدمك وقائمتك المفضلة فقط. بعد إنشاء الحساب هتوصلك رسالة تأكيد على بريدك.</div>
 </div>
 <div id="in" class="hide"><div id="who"></div><div class="row"><button class="btn alt" id="bout" type="button">تسجيل الخروج</button></div></div>
-<div class="msg" id="m" role="status"></div>
+<div class="okbox hide" id="ok" role="status"><b id="okt"></b><div class="hint">لو الرسالة ما ظهرتش، شوف فولدر الرسائل غير المرغوبة (Spam).</div><div class="row"><button class="btn alt" type="button" id="bre">إعادة إرسال رسالة التأكيد</button></div></div>
+<div class="msg" id="m" role="status" aria-live="polite"></div>
 </section>
 <div id="mine" class="hide">
 <h2>المحفوظات</h2><ul id="bm"></ul>
@@ -134,15 +136,46 @@ async function onUser(u){
   renderAll();
 }
 function creds(){const f=$('f');return{email:f.email.value.trim(),password:f.pw.value,name:f.name.value.trim()}}
+let busy=false,cool=0,coolT=null,pending=null;
+const BT=['bin','bup','bre'],LBL={bin:'تسجيل الدخول',bup:'إنشاء حساب',bre:'إعادة إرسال رسالة التأكيد'};
+function paint(){BT.forEach(id=>{const b=$(id);b.disabled=busy||cool>0;b.textContent=cool>0?LBL[id]+' ('+cool+')':LBL[id]})}
+function startCool(n){cool=Math.max(cool,n);clearInterval(coolT);paint();coolT=setInterval(()=>{cool--;if(cool<=0){cool=0;clearInterval(coolT)}paint();if(pending&&cool===0)showOk('تم إنشاء الحساب. افتح بريدك واضغط على رابط التأكيد.')},1000)}
+function showOk(t){pending=pending||creds().email;$('okt').textContent=t;$('ok').classList.remove('hide')}
+function secs(e){const m=/(\d+)\s*seconds?/i.exec(e&&e.message||'');return m?+m[1]:60}
+function ar(e){
+  const m=(e&&e.message||'').toLowerCase(),c=e&&e.code||'';
+  if(c==='over_email_send_rate_limit'||c==='over_request_rate_limit'||m.includes('security purposes')||m.includes('rate limit'))return{k:'rate',s:secs(e)};
+  if(c==='user_already_exists'||m.includes('already registered'))return{t:'الإيميل ده مسجل بالفعل. جرب تسجل دخول.'};
+  if(c==='weak_password'||m.includes('password should')||m.includes('weak'))return{t:'كلمة المرور ضعيفة. استخدم 8 أحرف على الأقل وفيها حروف وأرقام.'};
+  if(c==='invalid_credentials'||m.includes('invalid login'))return{t:'البريد أو كلمة المرور غير صحيحة.'};
+  if(c==='email_not_confirmed'||m.includes('not confirmed'))return{k:'unconf',t:'الحساب لسه متأكدش. افتح رسالة التأكيد في بريدك، أو اضغط إعادة الإرسال.'};
+  if(c==='email_address_invalid'||m.includes('invalid email'))return{t:'البريد الإلكتروني غير صحيح.'};
+  if(m.includes('not authorized'))return{t:'خدمة إرسال الإيميلات لسه غير مفعلة لعناوين خارجية. جرب بعدين.'};
+  if(m.includes('fetch')||m.includes('network'))return{t:'مفيش اتصال بالإنترنت. جرب تاني.'};
+  return{t:'حصلت مشكلة غير متوقعة. جرب بعد شوية.'};
+}
+async function guard(fn){if(busy||cool>0)return;busy=true;paint();try{await fn()}finally{busy=false;paint()}}
+function fail(e,signup){
+  const r=ar(e);
+  if(r.k==='rate'){startCool(r.s);
+    if(pending){showOk('تم إرسال رسالة التأكيد قبل كده. افتح بريدك. تقدر تعيد الإرسال بعد '+r.s+' ثانية.');msg('')}
+    else msg('طلبات كتير في وقت قصير. استنى '+r.s+' ثانية وجرب تاني.',1);return}
+  msg(r.t,1);if(r.k==='unconf'){pending=creds().email;showOk('الحساب لسه متأكدش. افتح بريدك واضغط على رابط التأكيد.')}
+}
 if(sb){
-  $('f').onsubmit=async ev=>{ev.preventDefault();const c=creds();msg('جاري الدخول…');
+  $('f').onsubmit=ev=>{ev.preventDefault();guard(async()=>{msg('جاري الدخول…');const c=creds();
     const {error}=await sb.auth.signInWithPassword({email:c.email,password:c.password});
-    msg(error?'تعذر الدخول: البريد أو كلمة المرور غير صحيحة، أو الحساب لسه متأكدش.':'',!!error)};
-  $('bup').onclick=async()=>{const f=$('f');if(!f.reportValidity())return;const c=creds();msg('جاري إنشاء الحساب…');
-    const {error}=await sb.auth.signUp({email:c.email,password:c.password,options:{data:{display_name:c.name},emailRedirectTo:'https://riaya-nursing.github.io/'}});
-    msg(error?'تعذر إنشاء الحساب: '+error.message:'تم. افتح رسالة التأكيد على بريدك وبعدين سجل دخولك.',!!error)};
+    if(error)fail(error);else msg('')})};
+  $('bup').onclick=()=>{if(!$('f').reportValidity())return;guard(async()=>{msg('جاري إنشاء الحساب…');const c=creds();
+    const {data,error}=await sb.auth.signUp({email:c.email,password:c.password,options:{data:{display_name:c.name},emailRedirectTo:'https://riaya-nursing.github.io/'}});
+    if(error){fail(error,1);return}
+    if(data&&data.user&&data.user.identities&&data.user.identities.length===0){msg('الإيميل ده مسجل بالفعل. جرب تسجل دخول.',1);return}
+    pending=c.email;msg('');showOk('تم إنشاء الحساب. افتح بريدك واضغط على رابط التأكيد.');startCool(60)})};
+  $('bre').onclick=()=>guard(async()=>{const em=pending||creds().email;if(!em){msg('اكتب بريدك الأول.',1);return}
+    const {error}=await sb.auth.resend({type:'signup',email:em,options:{emailRedirectTo:'https://riaya-nursing.github.io/'}});
+    if(error){fail(error);return}showOk('تم إعادة إرسال رسالة التأكيد. افتح بريدك (وشوف Spam كمان).');startCool(60)});
   $('bout').onclick=async()=>{await sb.auth.signOut()};
-  sb.auth.onAuthStateChange((ev,s)=>{setTimeout(()=>onUser(s&&s.user||null),0)});
+  sb.auth.onAuthStateChange((ev,s)=>{if(s&&s.user){pending=null;$('ok').classList.add('hide')}setTimeout(()=>onUser(s&&s.user||null),0)});
 }else{$('acct').appendChild(soon('الحسابات قيد الإعداد.'));$('f').classList.add('hide')}
 function entries(j){return((j.feed&&j.feed.entry)||[]).map(e=>{const l=(e.link||[]).find(x=>x.rel==='alternate');return l?{url:l.href,title:e.title.$t}:null}).filter(Boolean)}
 function load(path,id){
