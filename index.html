@@ -59,6 +59,7 @@ li.item .row{margin-top:6px}li.item .btn{padding:5px 10px;font-size:.85rem}
 <a class="cta" href="https://riayanursing.blogspot.com/">افتح المنصة</a>
 <h2>حسابي</h2>
 <section class="acct" id="acct">
+<div class="okbox hide" id="cf"><b id="cft">أكد حسابك</b><div class="hint">اضغط الزر عشان نكمل تأكيد حسابك.</div><div class="row"><button class="btn" type="button" id="bcf">أكد حسابي</button></div></div>
 <div id="out">
 <form id="f" autocomplete="on">
 <input name="name" type="text" maxlength="80" placeholder="الاسم (للتسجيل الجديد فقط، اختياري)" autocomplete="name">
@@ -178,6 +179,23 @@ if(sb){
   $('bout').onclick=async()=>{await sb.auth.signOut()};
   sb.auth.onAuthStateChange((ev,s)=>{if(s&&s.user){pending=null;$('ok').classList.add('hide')}setTimeout(()=>onUser(s&&s.user||null),0)});
 }else{$('acct').appendChild(soon('الحسابات قيد الإعداد.'));$('f').classList.add('hide')}
+
+(function(){
+  const q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.replace(/^#/,''));
+  const th=q.get('token_hash'),ty=q.get('type');
+  function clean(){history.replaceState(null,'',location.pathname)}
+  if(h.get('error')||h.get('error_code')){
+    clean();msg('رابط التأكيد انتهت صلاحيته أو اتفتح قبل كده (ممكن تطبيق الإيميل فتحه تلقائيًا). اكتب بريدك واضغط "إعادة إرسال رسالة التأكيد"، وافتح الرابط الجديد مرة واحدة بس.',1);
+    $('ok').classList.remove('hide');$('okt').textContent='محتاج رابط تأكيد جديد.';
+  }else if(th&&ty&&sb){
+    $('cf').classList.remove('hide');
+    $('bcf').onclick=async()=>{const b=$('bcf');b.disabled=true;b.textContent='جاري التأكيد…';
+      const {error}=await sb.auth.verifyOtp({token_hash:th,type:ty});
+      if(error){b.disabled=false;b.textContent='أكد حسابي';$('cf').classList.add('hide');clean();
+        msg('الرابط ده انتهت صلاحيته أو اتستخدم. اكتب بريدك واضغط "إعادة إرسال رسالة التأكيد" وافتح الرابط الجديد.',1);$('ok').classList.remove('hide');$('okt').textContent='محتاج رابط تأكيد جديد.';return}
+      clean();$('cf').classList.add('hide');msg('تم تأكيد حسابك وتسجيل دخولك. 🎉')};
+  }
+})();
 function entries(j){return((j.feed&&j.feed.entry)||[]).map(e=>{const l=(e.link||[]).find(x=>x.rel==='alternate');return l?{url:l.href,title:e.title.$t}:null}).filter(Boolean)}
 function load(path,id){
   const cb='cb_'+id,s=document.createElement('script');
