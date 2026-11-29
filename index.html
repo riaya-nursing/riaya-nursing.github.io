@@ -144,7 +144,8 @@ function showOk(t){pending=pending||creds().email;$('okt').textContent=t;$('ok')
 function secs(e){const m=/(\d+)\s*seconds?/i.exec(e&&e.message||'');return m?+m[1]:60}
 function ar(e){
   const m=(e&&e.message||'').toLowerCase(),c=e&&e.code||'';
-  if(c==='over_email_send_rate_limit'||c==='over_request_rate_limit'||m.includes('security purposes')||m.includes('rate limit'))return{k:'rate',s:secs(e)};
+  if(c==='over_email_send_rate_limit'||m.includes('email rate limit'))return{k:'rate',s:60,hour:1};
+  if(c==='over_request_rate_limit'||m.includes('security purposes')||m.includes('rate limit'))return{k:'rate',s:secs(e)};
   if(c==='user_already_exists'||m.includes('already registered'))return{t:'الإيميل ده مسجل بالفعل. جرب تسجل دخول.'};
   if(c==='weak_password'||m.includes('password should')||m.includes('weak'))return{t:'كلمة المرور ضعيفة. استخدم 8 أحرف على الأقل وفيها حروف وأرقام.'};
   if(c==='invalid_credentials'||m.includes('invalid login'))return{t:'البريد أو كلمة المرور غير صحيحة.'};
@@ -159,7 +160,7 @@ function fail(e,signup){
   const r=ar(e);
   if(r.k==='rate'){startCool(r.s);
     if(pending){showOk('تم إرسال رسالة التأكيد قبل كده. افتح بريدك. تقدر تعيد الإرسال بعد '+r.s+' ثانية.');msg('')}
-    else msg('طلبات كتير في وقت قصير. استنى '+r.s+' ثانية وجرب تاني.',1);return}
+    else msg(r.hour?'وصلنا للحد الأقصى لإرسال رسائل التأكيد دلوقتي. جرب بعد ساعة تقريبًا.':'طلبات كتير في وقت قصير. استنى '+r.s+' ثانية وجرب تاني.',1);return}
   msg(r.t,1);if(r.k==='unconf'){pending=creds().email;showOk('الحساب لسه متأكدش. افتح بريدك واضغط على رابط التأكيد.')}
 }
 if(sb){
