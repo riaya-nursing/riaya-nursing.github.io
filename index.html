@@ -44,6 +44,10 @@ li.item{background:#fff;border:1px solid var(--line);border-radius:12px;padding:
 li.item a{border:0;padding:0;background:none;display:inline}
 li.item .row{margin-top:6px}li.item .btn{padding:5px 10px;font-size:.85rem}
 .hide{display:none}
+.kv{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}.kv span{color:var(--mut)}.kv b{word-break:break-all}
+.sub{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.sub label{font-weight:600;color:var(--navy)}.sub .hint{margin:4px 0}
+.acct input[type=password]{width:100%}.acct input[name=name]#anm,#anm{direction:rtl;text-align:right;width:100%}
+.btn.dng{background:#B3261E;color:#fff}.danger{background:#FFF3F2;border:1px solid #E5B4AF;border-radius:10px;padding:12px}.chk{display:flex;gap:8px;align-items:center;font-weight:400!important}.chk input{width:auto}
 .okbox{background:#E8F6F3;border:1px solid var(--teal);border-radius:10px;padding:10px 12px;margin-top:10px;color:var(--navy)}.hint{font-size:.85rem;color:var(--mut);margin-top:4px}.btn:disabled{opacity:.55;cursor:not-allowed}
 @media (prefers-reduced-motion:reduce){header img{animation:none}}
 </style>
@@ -67,10 +71,24 @@ li.item .row{margin-top:6px}li.item .btn{padding:5px 10px;font-size:.85rem}
 <input name="pw" type="password" required minlength="8" placeholder="كلمة المرور (8 أحرف على الأقل)" autocomplete="current-password">
 <div class="row"><button class="btn" type="submit" id="bin">تسجيل الدخول</button><button class="btn alt" type="button" id="bup">إنشاء حساب</button></div>
 </form>
-<div class="msg">الحساب اختياري، ويحفظ تقدمك وقائمتك المفضلة فقط. بعد إنشاء الحساب هتوصلك رسالة تأكيد على بريدك.</div>
+<div class="msg">الحساب اختياري، ويحفظ تقدمك وقائمتك المفضلة فقط. بعد إنشاء الحساب هتوصلك رسالة تأكيد على بريدك. <b>مهم: الرسالة ممكن تقع في Spam أو Junk أو Promotions أو Updates، فدور فيهم لو ما ظهرتش في Inbox.</b></div>
 </div>
-<div id="in" class="hide"><div id="who"></div><div class="row"><button class="btn alt" id="bout" type="button">تسجيل الخروج</button></div></div>
-<div class="okbox hide" id="ok" role="status"><b id="okt"></b><div class="hint">لو الرسالة ما ظهرتش، شوف فولدر الرسائل غير المرغوبة (Spam).</div><div class="row"><button class="btn alt" type="button" id="bre">إعادة إرسال رسالة التأكيد</button></div></div>
+<div id="in" class="hide">
+<div class="kv"><span>البريد الإلكتروني</span><b id="aem" dir="ltr"></b></div>
+<div class="kv"><span>تاريخ الانضمام</span><b id="ajd"></b></div>
+<form id="fnm" class="sub"><label for="anm">الاسم</label><input id="anm" name="name" type="text" maxlength="80" placeholder="اكتب اسمك" autocomplete="name"><div class="row"><button class="btn" type="submit" id="bnm">حفظ الاسم</button></div></form>
+<form id="fpw" class="sub"><label>تغيير كلمة المرور</label>
+<input id="pw0" type="password" required placeholder="كلمة المرور الحالية" autocomplete="current-password">
+<input id="pw1" type="password" required minlength="8" placeholder="كلمة المرور الجديدة (8 أحرف على الأقل)" autocomplete="new-password">
+<input id="pw2" type="password" required minlength="8" placeholder="أعد كتابة كلمة المرور الجديدة" autocomplete="new-password">
+<div class="row"><button class="btn" type="submit" id="bpw">تغيير كلمة المرور</button></div></form>
+<div class="row"><button class="btn alt" id="bout" type="button">تسجيل الخروج</button><button class="btn dng" id="bdel" type="button">حذف الحساب</button></div>
+<form id="fdl" class="sub danger hide"><b>حذف الحساب نهائيًا</b><div class="hint">هيتحذف حسابك وكل بياناتك (التقدم والمحفوظات والنتائج) ومينفعش نرجعهم. اكتب كلمة مرورك للتأكيد.</div>
+<input id="dpw" type="password" required placeholder="كلمة المرور" autocomplete="current-password">
+<label class="chk"><input type="checkbox" id="dck"> أنا فاهم إن الحذف نهائي</label>
+<div class="row"><button class="btn dng" type="submit" id="bdy">أحذف حسابي نهائيًا</button><button class="btn alt" type="button" id="bdn">إلغاء</button></div></form>
+</div>
+<div class="okbox hide" id="ok" role="status"><b id="okt"></b><div class="hint"><b>الرسالة ممكن تكون في Spam أو Junk أو Promotions أو Updates.</b> دور فيهم لو ما ظهرتش في Inbox.</div><div class="row"><button class="btn alt" type="button" id="bre">إعادة إرسال رسالة التأكيد</button></div></div>
 <div class="msg" id="m" role="status" aria-live="polite"></div>
 </section>
 <div id="mine" class="hide">
@@ -133,7 +151,7 @@ async function loadMine(){
 }
 async function onUser(u){
   user=u;$('out').classList.toggle('hide',!!u);$('in').classList.toggle('hide',!u);
-  if(u){$('who').textContent='مسجل الدخول: '+u.email;await loadMine()}else{prog={};marks={}}
+  if(u){paintAcct(u);await loadMine()}else{prog={};marks={}}
   renderAll();
 }
 function creds(){const f=$('f');return{email:f.email.value.trim(),password:f.pw.value,name:f.name.value.trim()}}
@@ -196,6 +214,43 @@ if(sb){
       clean();$('cf').classList.add('hide');msg('تم تأكيد حسابك وتسجيل دخولك. 🎉')};
   }
 })();
+
+function fmtD(d){try{return new Date(d).toLocaleDateString('ar-EG',{year:'numeric',month:'long',day:'numeric'})}catch(e){return ''}}
+async function paintAcct(u){
+  $('aem').textContent=u.email;$('ajd').textContent=fmtD(u.created_at);
+  let n=(u.user_metadata&&u.user_metadata.display_name)||'';
+  try{const r=await sb.from('profiles').select('display_name').eq('id',u.id).maybeSingle();if(r.data&&r.data.display_name!=null)n=r.data.display_name}catch(e){}
+  $('anm').value=n;
+}
+if(sb){
+  $('fnm').onsubmit=ev=>{ev.preventDefault();guard(async()=>{msg('جاري الحفظ…');const n=$('anm').value.trim().slice(0,80);
+    const a=await sb.auth.updateUser({data:{display_name:n}});if(a.error){msg('تعذر حفظ الاسم. جرب تاني.',1);return}
+    const p=await sb.from('profiles').update({display_name:n}).eq('id',user.id);
+    if(p.error){msg('تعذر حفظ الاسم. جرب تاني.',1);return}msg('تم حفظ الاسم. ✅')})};
+  $('fpw').onsubmit=ev=>{ev.preventDefault();guard(async()=>{
+    const a=$('pw0').value,b=$('pw1').value,c=$('pw2').value;
+    if(b.length<8){msg('كلمة المرور الجديدة لازم تكون 8 أحرف على الأقل.',1);return}
+    if(b!==c){msg('كلمتا المرور الجديدتان مش متطابقتين.',1);return}
+    if(b===a){msg('الكلمة الجديدة لازم تختلف عن الحالية.',1);return}
+    msg('جاري التغيير…');
+    const s=await sb.auth.signInWithPassword({email:user.email,password:a});
+    if(s.error){msg('كلمة المرور الحالية غلط.',1);return}
+    const r=await sb.auth.updateUser({password:b});
+    if(r.error){msg('تعذر تغيير كلمة المرور. جرب كلمة أقوى أو حاول بعد شوية.',1);return}
+    $('fpw').reset();msg('تم تغيير كلمة المرور. ✅')})};
+  $('bdel').onclick=()=>{$('fdl').classList.remove('hide');$('bdel').classList.add('hide');msg('')};
+  $('bdn').onclick=()=>{$('fdl').reset();$('fdl').classList.add('hide');$('bdel').classList.remove('hide')};
+  $('fdl').onsubmit=ev=>{ev.preventDefault();guard(async()=>{
+    if(!$('dck').checked){msg('لازم تأكد إنك فاهم إن الحذف نهائي.',1);return}
+    msg('جاري الحذف…');
+    const s=await sb.auth.signInWithPassword({email:user.email,password:$('dpw').value});
+    if(s.error){msg('كلمة المرور غلط.',1);return}
+    const r=await sb.rpc('delete_my_account');
+    if(r.error){msg('تعذر حذف الحساب. جرب تاني.',1);return}
+    try{await sb.auth.signOut()}catch(e){}
+    $('fdl').reset();$('fdl').classList.add('hide');$('bdel').classList.remove('hide');
+    msg('تم حذف حسابك وكل بياناتك نهائيًا.')})};
+}
 function entries(j){return((j.feed&&j.feed.entry)||[]).map(e=>{const l=(e.link||[]).find(x=>x.rel==='alternate');return l?{url:l.href,title:e.title.$t}:null}).filter(Boolean)}
 function load(path,id){
   const cb='cb_'+id,s=document.createElement('script');
