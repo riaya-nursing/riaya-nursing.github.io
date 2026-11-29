@@ -56,9 +56,12 @@ function fill(id,entries){
   entries.forEach(e=>{const l=(e.link||[]).find(x=>x.rel==='alternate');if(!l)return;
     const li=document.createElement('li'),a=document.createElement('a');a.href=l.href;a.textContent=e.title.$t;li.appendChild(a);ul.appendChild(li)});
 }
+function fail(id){const ul=document.getElementById(id);ul.textContent='';const li=document.createElement('li');li.className='soon';li.textContent='تعذر التحميل الآن، افتح المنصة مباشرة.';ul.appendChild(li)}
 function load(path,id){
-  fetch(B+path+'?alt=json&max-results=20').then(r=>r.json()).then(j=>fill(id,j.feed.entry||[]))
-  .catch(()=>{const ul=document.getElementById(id);ul.textContent='';const li=document.createElement('li');li.className='soon';li.textContent='تعذر التحميل الآن، افتح المنصة مباشرة.';ul.appendChild(li)});
+  const cb='cb_'+id,s=document.createElement('script');
+  window[cb]=j=>fill(id,(j.feed&&j.feed.entry)||[]);
+  s.src=B+path+'?alt=json-in-script&max-results=20&callback='+cb;
+  s.onerror=()=>fail(id);document.body.appendChild(s);
 }
 load('/feeds/pages/default','pages');load('/feeds/posts/default','posts');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
